@@ -174,6 +174,7 @@ const router = useRouter()
 const isRouteSyncInProgress = ref(false)
 const hasInitialized = ref(false)
 const newThreadCwd = ref('')
+const newThreadComposerReset = ref(0)
 const isSidebarCollapsed = ref(loadSidebarCollapsed())
 const sidebarSearchQuery = ref('')
 const isSidebarSearchVisible = ref(false)
@@ -213,7 +214,9 @@ const filteredMessages = computed(() =>
   }),
 )
 const liveOverlay = computed(() => selectedLiveOverlay.value)
-const composerThreadContextId = computed(() => (isHomeRoute.value ? '__new-thread__' : selectedThreadId.value))
+const composerThreadContextId = computed(() =>
+  isHomeRoute.value ? `__new-thread__:${String(newThreadComposerReset.value)}` : selectedThreadId.value,
+)
 const isSelectedThreadInProgress = computed(() => !isHomeRoute.value && selectedThread.value?.inProgress === true)
 const newThreadFolderOptions = computed(() => {
   const options: Array<{ value: string; label: string }> = []
@@ -276,20 +279,25 @@ function onArchiveThread(threadId: string): void {
 function onStartNewThread(projectName: string): void {
   const projectGroup = projectGroups.value.find((group) => group.projectName === projectName)
   const projectCwd = projectGroup?.threads[0]?.cwd?.trim() ?? ''
-  if (projectCwd) {
-    newThreadCwd.value = projectCwd
-  }
-  if (isHomeRoute.value) return
-  void router.push({ name: 'home' })
+  openFreshNewThreadComposer(projectCwd)
 }
 
 function onStartNewThreadFromToolbar(): void {
   const cwd = selectedThread.value?.cwd?.trim() ?? ''
-  if (cwd) {
-    newThreadCwd.value = cwd
+  openFreshNewThreadComposer(cwd)
+}
+
+function openFreshNewThreadComposer(cwd: string): void {
+  const normalizedCwd = cwd.trim()
+  if (normalizedCwd) {
+    newThreadCwd.value = normalizedCwd
   }
-  if (isHomeRoute.value) return
-  void router.push({ name: 'home' })
+
+  newThreadComposerReset.value += 1
+
+  if (!isHomeRoute.value) {
+    void router.push({ name: 'home' })
+  }
 }
 
 function onRenameProject(payload: { projectName: string; displayName: string }): void {

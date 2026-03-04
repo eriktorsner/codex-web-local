@@ -1,12 +1,14 @@
 <template>
   <form class="thread-composer" @submit.prevent="onSubmit">
     <div class="thread-composer-shell">
-      <input
+      <textarea
+        ref="composerInputRef"
         v-model="draft"
-        class="thread-composer-input"
-        type="text"
+        class="thread-composer-textarea"
+        rows="1"
         :placeholder="placeholderText"
         :disabled="disabled || !activeThreadId || isTurnInProgress"
+        @input="onDraftInput"
         @keydown.enter.exact.prevent="onSubmit"
       />
 
@@ -80,6 +82,9 @@ const emit = defineEmits<{
 }>()
 
 const draft = ref('')
+const composerInputRef = ref<HTMLTextAreaElement | null>(null)
+const MIN_TEXTAREA_HEIGHT_PX = 44
+const MAX_TEXTAREA_HEIGHT_PX = 220
 const reasoningOptions: Array<{ value: ReasoningEffort; label: string }> = [
   { value: 'none', label: 'None' },
   { value: 'minimal', label: 'Minimal' },
@@ -103,11 +108,26 @@ const placeholderText = computed(() =>
   props.activeThreadId ? 'Type a message...' : 'Select a thread to send a message',
 )
 
+function syncTextareaHeight(): void {
+  const textarea = composerInputRef.value
+  if (!textarea) return
+
+  textarea.style.height = `${String(MIN_TEXTAREA_HEIGHT_PX)}px`
+  const nextHeight = Math.max(MIN_TEXTAREA_HEIGHT_PX, Math.min(textarea.scrollHeight, MAX_TEXTAREA_HEIGHT_PX))
+  textarea.style.height = `${String(nextHeight)}px`
+  textarea.style.overflowY = textarea.scrollHeight > MAX_TEXTAREA_HEIGHT_PX ? 'auto' : 'hidden'
+}
+
+function onDraftInput(): void {
+  syncTextareaHeight()
+}
+
 function onSubmit(): void {
   const text = draft.value.trim()
   if (!text || !canSubmit.value) return
   emit('submit', text)
   draft.value = ''
+  syncTextareaHeight()
 }
 
 function onInterrupt(): void {
@@ -126,7 +146,16 @@ watch(
   () => props.activeThreadId,
   () => {
     draft.value = ''
+    syncTextareaHeight()
   },
+)
+
+watch(
+  () => draft.value,
+  () => {
+    syncTextareaHeight()
+  },
+  { flush: 'post' },
 )
 </script>
 
@@ -141,15 +170,16 @@ watch(
   @apply rounded-2xl border border-zinc-300 bg-white p-3 shadow-sm;
 }
 
-.thread-composer-input {
-  @apply w-full min-w-0 h-11 rounded-xl border-0 bg-transparent px-1 text-sm text-zinc-900 outline-none transition;
+.thread-composer-textarea {
+  @apply w-full min-w-0 rounded-xl border-0 bg-transparent px-1 py-2 text-sm leading-6 text-zinc-900 outline-none transition resize-none;
+  min-height: 44px;
 }
 
-.thread-composer-input:focus {
+.thread-composer-textarea:focus {
   @apply ring-0;
 }
 
-.thread-composer-input:disabled {
+.thread-composer-textarea:disabled {
   @apply bg-zinc-100 text-zinc-500 cursor-not-allowed;
 }
 
